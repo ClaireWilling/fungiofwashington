@@ -1,0 +1,235 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2026-10-19"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+```
+
+**Group Members: Mikah Salemi**
+
+**Species Name:** Ramaria *araiospora*
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):** Ramaria *araiospora*\
+- **Synonyms / Former Names:** There are no former names or synonyms; however there are two variations: *Ramaria araiospora var. araiospora* and *Ramaria araiospora var. rubella.*\
+- **Common Name(s):** Red Coral Mushroom\
+- **Taxonomic Authority / Citation:** Marr & Stuntz, *Bibliotheca Mycol.* 38: 55. 1974.\
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):** Fungi \> Basidiomycota \> Agaricomycetes \> Gomphales \> Gomphaceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** (size, shape, color, texture) The fruiting body of Ramaria *araiospora* is around 5-14cm tall and 2-10 cm wide. The stipe is wide and short, with branches shooting off from the stipe. The branches are often wider at the base and thin out towards the end. The branches can fork up to 6 times. The fruiting body's branches are red while the base is often yellowish white. The texture of the branching is brittle and fleshy.
+- **Cap / Pileus Characteristics:** Ramaria *araiospora* does not possess a traditional cap. Instead, it has branching.\
+- **Gills / Pores / Spines / Teeth / Etc.:** The fruiting body does not possess gills, pores, spines, or teeth. It instead has a smooth hymenial surface.\
+- **Stipe / Stem / Attachment / Ring / Volva / Base:** The stem is bulbous, with a single attachement to the branches.\
+- **Spore Print Color:** The spore print is typically white, cream, or pale yellow.\
+- **Microscopic Features (if available):** (spore size & shape, cystidia, etc.) The spores are 9.9 by 3.7 micrometers, and they are subcylindrical and have lobed warts. The basidia are club shapes. There are no clamp connections.\
+- **Other Diagnostic Characters:** (odor, bruising reactions, latex, color change, etc.) There are no other diagnostic characteristics.\
+- **Similar Species / Potential Confusions:** *Ramaria stuntzii, Ramaria cyaneigranosa, Ramaria formosa.*
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions):** Mostly within the Pacific Northwest and Northern California. Some presence in the Himalayas and Mexico.\
+- **Geographic Distribution in WA:** It is present along the west side of WA.\
+- **Elevation Range:** Mainly found in coniferous forests ranging from coastal to pre-montane elevations.\
+- **Habitat Types / Substrate Preferences:** (forest type, soil, leaf litter, dead wood, etc.) Fruits in soil and humus.
+- **Host Associations (if applicable):** It often associates with tanoak and conifers, specifically Western Hemlock (*Tsuga Heterophylla)* and Douglas Fir (*Psuedotsuga menziesii*).
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Ramaria araiospora = 118316)
+ramaria_data <- get_inat_obs(taxon_id = 194662, maxresults = 10000)
+
+# 2. Convert to sf object
+ramaria_sf <- ramaria_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(ramaria_sf))
+
+# 4. Keep points inside WA
+ramaria_wa <- ramaria_sf[st_within(ramaria_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = ramaria_wa, color = "purple", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Ramaria araiospora in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:** September through November\
+- **Seasonal Notes:** (peak times, moisture dependence, etc.) October
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+ramaria_data <- ramaria_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- ramaria_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orchid4", alpha = 0.5) +
+  geom_line(color = "purple4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("ramaria singerii") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** (saprotroph, mycorrhizal, parasite, etc.) Thought to by mycorrhizal\
+- **Substrate / Decomposition Role:** Breaks down organic matter within the soil and humus into usable nutrients for the trees.\
+- **Interactions:** (plants, animals, other fungi, pathogens) Mycorrhizal to Douglas Fir and Western Hemlock.\
+- **Environmental Sensitivity / Indicators:** Douglas Fir and Western Hemlock.
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:** Endemic to PNW forests, not rare.\
+- **Conservation Status (state, federal, red list):** Not listed under the Endangered Species Act.\
+- **Threats / Pressures:** Deforestation and logging of PNW forests can cause a threat to the abundance of these fungi.\
+- **Management or Monitoring Notes:** Populations should be monitored in coniferous forests across the PNW.
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:** It is edible, but can cause an upset stomach. It does not have a very distinctive taste.\
+- **Traditional / Cultural Uses:** Valued in Villa del Carbon, Mexico as a cultural food.\
+- **Medicinal / Bioactive Compounds:** none.\
+- **Cautions / Warnings:** *Ramaria formosa,* a look-alike, is toxic
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources:
+
+- Field Guides / Online Resources:\
+  Arora, D. (1979). Ramaria araiospora. In *Mushrooms Demystified* (p. 655). essay, Ten Speed Press.
+
+  Kuo, M. (2007, April). *Ramaria araiospora*. Mushroom Expert. <https://www.mushroomexpert.com/ramaria_araiospora.html>
+
+  *Ramaria Araiospora*. Mykoweb. (n.d.). <https://www.mykoweb.com/CAF//PDF/Ramaria_araiospora.pdf>
+
+  *Red Coral (Ramaria Araiospora) · INATURALIST*. iNaturalist. (n.d.). <https://www.inaturalist.org/taxa/194662-Ramaria-araiospora>
+
+  Stevens, M. W. & F. (n.d.). *California fungi: Ramaria Araiospora*. MykoWeb. <https://www.mykoweb.com/CAF/species/Ramaria_araiospora.html>
+
+- Herbarium / Specimen Records (if applicable):
+
+  WTU Herbarium, B. M. (n.d.). Ramaria Araiospora - Burke Herbarium Image Collection. <https://burkeherbarium.org/imagecollection/taxon.php?Taxon=Ramaria+araiospora>
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![Ramaria araiospora Fruiting Body](images/RamariaFruitingBodty.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Ramaria araiospora var. araiospora* Fruiting Body ; Photo credit: Michael Bueg
+
+  </p>
+
+  ![Ramaria araiospora var. rubella Fruiting Body](images/Ramariarubfruitingbody.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Ramaria araiospora var. rubella* Fruiting Body; Photo credit: Michael Bueg
+
+  </p>
+
+- **Habitat Photo:**
+
+  ![Habitat](images/ramariahabitat-01.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Ramaria araispora* Habitat; Photo credit: Steve Trudell
+
+  </p>
+
+- **Microscopy Photo (if available):**
+
+  ![Microscopy](images/ramaria_araiospora_03_thumb.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Ramaria araispora* Spore Microscopy, Photo credit: Michael Kuo
+
+  </p>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations:\
+- Questions / Uncertainties: Are the *Ramaria araisporas* that have been found in the Himalayas and Mexico the same species?\
+- Fun facts: Nicknamed patitas de pájaro ( in English: bird's legs), patitas temblonas (in English: trembling legs), or patitas rojas (in English: red legs)
+
+------------------------------------------------------------------------

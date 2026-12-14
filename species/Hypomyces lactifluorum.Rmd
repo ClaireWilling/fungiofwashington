@@ -1,0 +1,194 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2026-13-10"
+output:
+  pdf_document: default
+  html_document: default
+---
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+```
+
+**Group Members:**  Stephanie Wojciakowski, Sidney Baman
+
+**Species Name:**  Hypomyces lactifluorum	 
+
+---
+
+## 1. Taxonomy & Nomenclature
+- **Scientific Name (current):** Hypomyces lactifluorum
+- **Synonyms / Former Names:**  Sphaeria lactifluorum
+- **Common Name(s):**  Lobster mushroom
+- **Taxonomic Authority / Citation:**  (Schwein.) Tul. & C. Tul.
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):**  (Fungi / Ascomycota / Sordariomycetes / Hypocreales / Hypocreaceae)
+
+---
+
+## 2. Morphology & Identification
+- **Fruiting Body Description:** Parasite that attaches to mushrooms of the Russulaeceae family. 15 to 20 cm in size. Bright orange (resembling the color of a lobster shell); With age, the color can darken to a deeper purplish-red or reddish-brown. Parasite engulfs gills of host and grows on the fruiting body to create an inverted triangle shape. Firm, dense, and meaty texture.
+- **Cap / Pileus Characteristics:**  Often funnel or depresses in cap shape. Irregular, warped, twisted, or folded.
+- **Gills / Pores / Spines / Teeth / Etc.:** Perithecium covers the cap of the mushroom and releases spores. True gills are absent or heavily obscured and replaced by a stiff and pimpled undulated surface.
+- **Stipe / Stem / Attachment / Ring / Volva / Base:**  Stem is thick and stubby, often tapers downwards. Lacks a volva or annulus (no partial or universal veil).
+- **Spore Print Color:**  White
+- **Microscopic Features (if available):** Spindle-shaped spores. Spore size is 4.5 e-8 microns.
+- **Other Diagnostic Characters:** Odor is often mild and fungal at first, then smells of shellfish. Odor may depend on host. May ooze a latex depending on the host.   
+- **Similar Species / Potential Confusions:**  Bright orange color gives a similar appearance to Omphalotus and Cantharellus species. Also looks similar to other Hypomyces species, which form crusts of other colors on different host species.
+
+---
+
+## 3. Distribution & Habitat in Washington
+- **Range (counties or regions):**  Can be found in both Western and Eastern Washington.
+- **Geographic Distribution in WA:**  Most common in Western Washington regions in both coastal habitats and on the West side of the Cascades. Found most often in coniferous forests.
+- **Elevation Range:**  Found in low to mid elevation, between sea-level and 5,000 ft.
+- **Habitat Types / Substrate Preferences:** Grows directly on mushroom hosts of the Russulaceae family. Often found in coniferous forests because hosts have mycorrhizal relationships with conifers.
+- **Host Associations (if applicable):**  Parasite for mushrooms in the Russulaceae family. H. lactiflorum attacks host in early fruiting body development, then engulfs the host in the reddish-orange crust/perithecium and reduces the hosts gills to wrinkles.
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Hygrocybe singerii = 118316)
+Hypomyces_data <- get_inat_obs(taxon_id = 48215, maxresults = 10000)
+
+# 2. Convert to sf object
+Hypomyces_sf <- Hypomyces_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(Hypomyces_sf))
+
+# 4. Keep points inside WA
+Hypomyces_wa <- Hypomyces_sf[st_within(Hypomyces_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray85", color = "black") +
+  geom_sf(data = Hypomyces_wa, color = "darkorange", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Hypomyces lactifluorum in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+---
+
+## 4. Seasonality & Phenology
+- **Months of Fruiting in WA:**  Fruits between July and November.
+- **Seasonal Notes:** Not dependent on moisture, can begin forming in the dry season in July. Peak in October and are still commonly found through November.
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+Hypomyces_data <- Hypomyces_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- Hypomyces_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "#3D5941FF", alpha = 0.5) +
+  geom_line(color = "#B5B991FF", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Hypomyces lactifluorum") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+---
+
+## 5. Ecology & Role
+- **Ecological Function:** Parasite for species in the Russulaceae family.
+- **Substrate / Decomposition Role:**  Substrate is the tissue of host species. 
+- **Interactions:** Parasite to fungi in the Russulaceae family, primarily with Russula, Lactarius, and Lactifluus genera. H. lactifluorum crust/perithcium engulf host deforming the cap and reducing the gills to wrinkles. This parasite also changes the chemical composition of the host, making the otherwise unpalatable host species edible.
+- **Environmental Sensitivity / Indicators:**  H. lactifluorum abundance depends on the abundance of the host species. Optimal environmental conditions for host species include the presence of conifers, increased light exposure and soil warmth, and acidic soil.
+
+---
+
+## 6. Conservation, Abundance & Threats
+- **Abundance / Rarity in WA:**  Relatively abundant in Washington, particularly in Western Washington conifer forests.
+- **Conservation Status (state, federal, red list):**  Not of Concern in Washington or the United States.
+- **Threats / Pressures:**  Habitat loss of conifer forests, soil compaction due to timber harvesting, and temperature stress due to climate change.
+- **Management or Monitoring Notes:**  Limited management/monitoring due to Conservation Status of no concern. Management focuses on habitat preservation. 
+
+---
+
+## 7. Use / Ethnobiology / Toxicology
+- **Edibility / Toxicity:**  Edible. Noted to have a mild and savory flavor with a slight seafood taste.
+- **Traditional / Cultural Uses:**  Mainly valued for commercial and culinary uses, but has regional importance throughout North America. Documented by ethnomycologists to also be useful as textile dye.
+- **Medicinal / Bioactive Compounds:**  Contains immune-boosting beta-glucans, antioxidant ergothioneine, and anti-inflammatory terpenoids and polyphenols. Good for metabolic and immune health.
+- **Cautions / Warnings:**  No serious or documented poisonings from H. lactifluorum. However, minor intestinal upset occasionally occurs. Foragers should ensure the harvested specimen is fully transformed and clean of embedded forest grit.
+
+---
+
+## 8. References / Further Reading
+- Key Literature Sources:  iNaturalist, GBIF, Mykoweb.
+- Field Guides / Online Resources:  Arora, D. (1986). Mushrooms demystified: A comprehensive guide to the fleshy fungi (2nd ed.). Ten Speed Press.
+- Herbarium / Specimen Records (if applicable):  Steve Trudell 00-251-03b, WTU Herbarium
+
+---
+
+## 9. Images / Illustrations
+- **Fruiting Body Photos:**  
+
+  ![Cap View](lobster-mushroom-capview.jpg)  
+  <p style="font-size:0.8em; text-align:center;">Description; Photo credit: Filip Tkaczyk</p>
+
+  ![Underside](lobster-mushroom-underside.jpg)  
+   ![Hymenium](lobster-musroom-hymenium.jpg) 
+  <p style="font-size:0.8em; text-align:center;">Description; Photo credit: Steve Trudell</p>
+
+- **Habitat Photo:**  
+
+  ![Habitat](lobster-mushroom-habitat.jpg)  
+  <p style="font-size:0.8em; text-align:center;">Description; Photo credit: Jenny "HenoftheWood"</p>
+
+- **Microscopy Photo (if available):**  
+
+  ![Microscopy](lobster-mushroom-microscopy.jpeg)  
+  <p style="font-size:0.8em; text-align:center;">Description, Photo credit: Sergii Dymchenko</p>
+
+---
+
+## 10. Other Notes & Observations
+- Field Notes / Observations:  Pure, dense, crisp white-to-yellowish inside when sliced open, showing the remaining flesh of the host.
+- Questions / Uncertainties:  It is unknown if the H. lactifluorum can be artificially cultivated. Currently, commercial lobster mushrooms must be entirely wild-foraged. Cultivation is restricted by the complex ectomycorrhizal connection between the tree and the host mushroom and introduction of Hypomyces at the precise moment of fruiting body development.
+- Fun facts: 
+While the fiery red-orange color is most common, rare white lobster mushrooms also occur!
+Applying dilute potassium hydroxide (KOH) to the surface or flesh turns it a dark/light purple.
+
+---

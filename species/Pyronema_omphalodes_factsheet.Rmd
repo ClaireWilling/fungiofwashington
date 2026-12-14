@@ -1,0 +1,297 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2026-10-13"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+```
+
+**Group Members: Morgan Kott**
+
+**Species Name:** *Pyronema omphalodes*
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):**\
+  *Pyronema omphalodes*
+
+- **Synonyms / Former Names:**\
+  *Pyronema confluens, Peziza confluens, Peziza omphalodes, Pyronema marianum.*
+
+- **Common Name(s):**\
+  Fire Fungus - an unofficial name given to many members of the Pyronemataceae family.
+
+- **Taxonomic Authority / Citation:**\
+  (Bull.) Fuckel, 1870. Pierre Bulliard originally named this species *Peziza omphalodes* in 1791, with Leopold Fuckel coining the scientific name *Pyronema omphalodes* in 1870.
+
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):**
+
+  Kingdom Fungi, Phylum Ascomycota, Class Pezizomycetes, Order Pezizales, Family Pyronemataceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** (size, shape, color, texture)\
+  Notably small fruiting bodies (0.05-0.2 cm), with disc-shaped but clustered fruiting bodies that range from bright orange to a yellowish hue. Texture is lumpy when in aggregated mass.
+
+- **Cap / Pileus Characteristics:**\
+  Lacks a cap.
+
+- **Gills / Pores / Spines / Teeth / Etc.:**\
+  Not Applicable.
+
+- **Stipe / Stem / Attachment / Ring / Volva / Base:**\
+  Entirely Absent.
+
+- **Spore Print Color:**\
+  White
+
+- **Microscopic Features (if available):** (spore size & shape, cystidia, etc.)\
+  *Pyronema omphalodes* has ascospores that are oval, smooth, and translucent when viewed under a compound microscope. They are 11-15 µm in length and 6.5-8.5 µm in width.
+
+- **Other Diagnostic Characters:** (odor, bruising reactions, latex, color change, etc.)\
+  Produces fruiting bodies that lay on a cobweb-like structure of hyphae.
+
+- **Similar Species / Potential Confusions:**
+
+  Mistakable for other species of similar appearance, including *Pyronema domesticum*, *Anthracobia melaloma*, and other orange cup fungi.
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range:**
+
+  Common in Eastern Australia, North America, and in Western Europe. More sporadic sightings in Africa, South America, and Eastern Europe.
+
+- **Geographic Distribution in WA:**
+
+  Scattered across Washington State with higher reported sightings in the Puget Sound lowlands and Mount Rainier National Park. Occurrence heavily tied to recent burn disturbances, with unpredictable appearance across both Eastern and Western Washington.
+
+- **Elevation Range:** N/A (dependent on substrate)
+
+- **Habitat Types / Substrate Preferences:**
+
+  *P. omphalodes* is pyrophilic (fire-loving), and thrives on burnt organic matter and burnt soils. They are most frequently found in coniferous forests affected by fire, or near campfire burn sites.
+
+- **Host Associations:** N/A
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Pyronema omphalodes = 384023)
+pyronema_data <- get_inat_obs(taxon_id = 384023, maxresults = 10000)
+
+# 2. Convert to sf object
+pyronema_sf <- pyronema_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(pyronema_sf))
+
+# 4. Keep points inside WA
+pyronema_wa <- pyronema_sf[st_within(pyronema_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "beige", color = "black") +
+  geom_sf(data = pyronema_wa, color = "red", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Pyronema omphalodes in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:**\
+  *P. omphalodes* fruits frequently in the mid-spring (April, May) and in the late summer months of August and September.
+
+- **Seasonal Notes:**
+
+  Fruiting coincides with the patterns of forest fire prevalence in Washington state due to *P. omphalodes*'s niche as a pyrophilous fungus. It can fruit any month as long as fire has occurred and moisture is present for growth.
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+pyronema_data <- pyronema_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- pyronema_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "green4", alpha = 0.5) +
+  geom_line(color = "black", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Pyronema omphalodes") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:**
+
+  Pyrophilic saprotroph
+
+- **Substrate / Decomposition Role:**
+
+  *P. omphalodes* is found almost entirely in scorched environments associated with wildland fires. They have a major role in breaking down difficult, water-repellent substances like charcoal generated by fire. They leave behind recycled nutrients within their nutrient-dense microbial necromass (dead fungal tissues).
+
+- **Interactions:**
+
+  By recycling nutrients, *P. omphalodes* paves the way for future plant seedlings and microbes following a fire.
+
+- **Environmental Sensitivity / Indicators:**
+
+  *P. omphalodes* acts as a key biological indicator of the environmental disturbance resulting from a fire.
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:**\
+  Common within its niche, but fleeting overall.
+
+- **Conservation Status (state, federal, red list):**\
+  "Least Concern" (LC). Not officially classified by the IUCN, but other members of the Pyronemataceae family are classified as stable and of little concern.
+
+- **Threats / Pressures:**\
+  Heavy fire suppression measures reducing post-fire environments may threaten *P. omphalodes* by reducing substrate availability.
+
+- **Management or Monitoring Notes:**
+
+  While not currently under active protection programs, it's important to acknowledge the importance of *P. omphalodes* in post-fire soil recovery.
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:**\
+  Inedible, toxicity unknown.
+
+- **Traditional / Cultural Uses:**\
+  No direct evidence of Indigenous stewardship for *P. omphalodes*, but Indigenous cultures such as California's Mono, Yurok, and Me-Wok nations have historically used fire to trigger fruiting in pyrophilic sac fungi.
+
+- **Medicinal / Bioactive Compounds:**\
+  No direct evidence of containing medicinal compounds. However, there are notable enzymes involved with the breakdown of charcoal, ash, and water-repellent waxes which may be of interest in biochemical and pharmaceutical research.
+
+- **Cautions / Warnings:**
+
+  There is extreme danger entering active burn zones or post-fire recovery zones due to hot embers and unstable soils. Additionally, disturbing these post-fire recovery areas where *P. omphalodes* resides could harm the remediation process through erosion.
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+Key Literature Sources:
+
+- Fischer, M. S., Stark, F. G., Berry, T. D., Zeba, N., Whitman, T., & Traxler, M. F. (2021). Pyrolyzed substrates induce aromatic compound metabolism in the post-fire fungus, pyronema domesticum. *Frontiers in Microbiology*, *12*, 729289. <https://pmc.ncbi.nlm.nih.gov/articles/PMC8579045/>
+
+- Siegel, N., & Schwarz, C. (2024). *Mushrooms of Cascadia: A comprehensive guide to fungi of the Pacific Northwest*. Backcountry Press.
+
+Field Guides / Online Resources:
+
+- Englishfungi.org (2025). *Pyronema omphalodes*. <https://www.englishfungi.org/Species/Pyronema%20omphalodes>
+
+- GBIF Secretariat (n.d.). *Pyronema omphalodes* (Bull.) Fuckel. GBIF Backbone Taxonomy. <https://www.gbif.org/taxon/4QV45#synonyms>
+
+- Helt, A. M. (2024, May 22). *The vital near-magic of fire-eating fungi*. JSTOR Daily. <https://daily.jstor.org/the-vital-near-magic-of-fire-eating-fungi/>
+
+- iNaturalist (2025). *Taxonomy tab: Bonfire fungus (Pyronema omphalodes)*. <https://www.inaturalist.org/taxa/384023-Pyronema-omphalodes#taxonomy-tab>
+
+- International Union for Conservation of Nature (n.d.). *The IUCN Red List of Threatened Species*. <https://www.iucnredlist.org/>
+
+- Sergeev, A. (2019). *Pyronema omphalodes - mushrooms of Eastern Texas*. Texas Mushrooms. <https://www.texasmushrooms.org/en/pyronema_omphalodes.htm>
+
+- Wood, M., & Stevens, F. (2021). *California fungi: Pyronema omphalodes*. MykoWeb. <https://www.mykoweb.com/CAF/species/Pyronema_omphalodes.html>
+
+Herbarium / Specimen Records (if applicable): N/A
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![](images/clipboard-49701958.jpeg)
+
+  Orange fruiting bodies; Photo credit: C. Schwarz
+
+  ![](images/clipboard-2889169986.png)
+
+  *P. omphalodes*'s bumpy structure on top of burnt charcoal; Photo credit: F. Stevens
+
+- **Habitat Photo:**\
+  ![](images/clipboard-1018851791.jpeg)
+
+  The fungus in a post-fire environment; Photo credit: L. Goodwin
+
+- **Microscopy Photo:**\
+  ![](images/clipboard-2248697407.jpeg)
+
+  Microscopic imagery demonstrates the ovular spores within *P. omphalodes*; Photo credit: A. Sergeev
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations:\
+  I have not observed *P. omphalodes* with my eyes.
+- Questions / Uncertainties:\
+  Scientists are uncertain about where or if the fungus resides in-between fires in areas frequently affected by fire. It's true edibility and toxicity is also unknown to science due to the transient nature of the fungi, and its size.
+- Fun facts:
+
+1.  One of its historical synonyms, *Pyronema marianum* was named after German naturalist Carl Gustav Carus's daughter, Mariane discovered *P. omphalodes's* vibrant orangefruiting bodies on charred soil.
+
+2.  Members of the Pyronemataceae family like *P. omphalodes* absolutely love consuming pyrogenic carbon (charcoal), in fact, they are some of the most promenient consumers on earth!
+
+------------------------------------------------------------------------

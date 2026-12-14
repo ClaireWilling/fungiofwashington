@@ -1,0 +1,237 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2026-10-13"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+```
+
+**Group Members: Joseph Mann**
+
+**Species Name: *Calocera cornea***
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):** *Calocera cornea* (Batsch) Fr.\
+
+- **Synonyms / Former Names:** NA\
+
+- **Common Name(s):** Small Stagshorn, Little Stagshorn Jelly Fungus, Club-like tuning fork\
+
+- **Taxonomic Authority / Citation:** (Batsch, 1783) E.M. Fries, 1827
+
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):** Fungi/Basidiomycota/Agaricomycotina/Basidiomycetes/Dacrymycetes/Dacrymycetales/Dacrymycetaceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** basidiocarps \~2 centimeters in height, \~3mm diameter, tapers at top; bright to deep yellow-orange color; coral fungus-like shape, gelatinous texture; occasionally forked at tip
+
+- **Cap / Pileus Characteristics:** No cap/pileus\
+
+- **Gills / Pores / Spines / Teeth / Etc.:** No gills, pores, spines, or teeth\
+
+- **Stipe / Stem / Attachment / Ring / Volva / Base:** No stipe/stem, attachment, ring/annulus, volva; small white mycelial base\
+
+- **Spore Print Color:** Whitish\
+
+- **Microscopic Features (if available):** (spore size & shape, cystidia, etc.) Y-shaped basidia, \~30 x 3 µm; \~spores 8.5 x 3.5 µm, sausage-shaped, smooth, may be divided by single septa, released from whole surface of fruiting body\
+
+- **Other Diagnostic Characters:** (odor, bruising reactions, latex, color change, etc.) Usually found growing on dead hardwood (oak) logs after rain, saprobic\
+
+- **Similar Species / Potential Confusions:** *Calocera viscosa* used to be identified as same species, but is slightly larger (\~8 centimeters in height) and has darker orange color, with 2-3 forks at tip; *Calocera furcata* grows on conifers and has triple septate spores; commonly confused with coral fungi, but are smaller and more gelatinous
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions):** Globally distributed; common in Europe, North America, South America, Asia, and Oceania\
+
+- **Geographic Distribution in WA:** Common in Western Washington, concentrated in heavily forested areas\
+
+- **Elevation Range:** No clear elevation range. Usually found on decaying wood and trees, so below tree line.\
+
+- **Habitat Types / Substrate Preferences:** (forest type, soil, leaf litter, dead wood, etc.) Saprobic, grows mostly on dead hardwood logs, especially Oaks; commonly appears after rain
+
+- **Host Associations (if applicable):** Common on Oak and other hardwoods, although species isotype was collected from *Pinus*
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Calocera cornea = 118027)
+calocera_data <- get_inat_obs(taxon_id = 118027, maxresults = 10000)
+
+# 2. Convert to sf object
+calocera_sf <- calocera_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(calocera_sf))
+
+# 4. Keep points inside WA
+calocera_wa <- calocera_sf[st_within(calocera_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = calocera_wa, color = "orange", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Calocera cornea in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:** Autumn/Fall (August-December)\
+- **Seasonal Notes:** (peak times, moisture dependence, etc.) Commonly occurs after heavy rain; peak season in WA during October
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+calocera_data <- calocera_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- calocera_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orange2", alpha = 0.5) +
+  geom_line(color = "orange4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Calocera cornea") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** (saprotroph, mycorrhizal, parasite, etc.) Saprotrophic decomposers\
+- **Substrate / Decomposition Role:** breaks down dead hardwood, common on Oak\
+- **Interactions:** (plants, animals, other fungi, pathogens) can be found with moss and lichen; eaten by insects, slugs, and snails\
+- **Environmental Sensitivity / Indicators:** common after rain
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:** almost exclusively observed on iNaturalist in Western Washington; very common Northern Seattle, and Cougar Mountain Regional Wildland Park\
+- **Conservation Status (state, federal, red list):** No Status Rank in Washington; Apparently Secure (S4) in British Columbia\
+- **Threats / Pressures:** Under climate change, deforestation, and habitat loss, distributions may shift in the future\
+- **Management or Monitoring Notes:** NA
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:** Non-toxic; non-edible\
+- **Traditional / Cultural Uses:** Due to its inedibility and lack of medicinal properties, it is not commonly used by human cultures, but is remarked as an example of the biodiversity of fungi\
+- **Medicinal / Bioactive Compounds:** NA\
+- **Cautions / Warnings:** NA
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources: *Stirpes Agri Femsionensis* by E.M. Fries (1827)\
+- Field Guides / Online Resources: Mushrooms Demystified by David Arora; Mushrooms of the Pacific Northwest by Steven Trudell; MushroomExpert.com by Michael Kuo; NatureServe Explorer; zombiemyco.com\
+- Herbarium / Specimen Records (if applicable): Royal Botanic Gardens, Kew Catalgoue ID K-M000062118; GBIF ID 4868700446
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![tuning-fork shape](original.jpeg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Clusters of *Calocera cornea* on hardwood stump in New Brunswick, Canada; Photo credit: Stuart Tingley (stubirdnb) on iNaturalist
+
+  </p>
+
+  ![with finger to scale](ccfinger.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  distinct but similar looking jelly fungus can be seen at the bottom left; Photo credit: Stanislav Cherepushkin (s_chere) on iNaturalist
+
+  </p>
+
+- **Habitat Photo:**
+
+  ![Habitat (decomposing hardwood stump)](calocerastump.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Small *Calocera cornea* cluster on rotting stump in England; Photo credit: Victor (victor-n) on iNaturalist
+
+  </p>
+
+- **Microscopy Photo (if available):**
+
+  ![Microscopy](calocera_cornea_05_basidium.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  An immature basidium, Y-shaped/tuning fork shaped, Photo credit: Michael Kuo on MushroomExpert.com
+
+  </p>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations: single septate spores are an identifying feature for this species\
+- Questions / Uncertainties:\
+- Fun facts:
+
+------------------------------------------------------------------------

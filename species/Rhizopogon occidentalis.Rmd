@@ -1,0 +1,241 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2026-10-20"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+```
+
+**Group Members:** Olivia Sleeman
+
+**Species Name:** *Rhizopogon occidentalis*
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):** *Rhizopogon occidentalis*
+- **Synonyms / Former Names:** *Rhizopogon ochraceorubens*
+- **Common Name(s):** False truffles
+- **Taxonomic Authority / Citation:** *Rhizopogon occidentalis* Zeller & C.W.Dodge (1918)
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):** Kingdom Fungi/ Phylum Basidiomycota/ Class Agaricomycetes/ Order Boletales/ family Rhizopogonaceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** 1-4 cm diameter, irregular round shape, yellow surface, pale inside, bumped and folded surface texture\
+- **Cap / Pileus Characteristics:** Yellow peridium\
+- **Gills / Pores / Spines / Teeth / Etc.:** Pale yellow gleba\
+- **Stipe / Stem / Attachment / Ring / Volva / Base:** Fruiting bodies grow underground. Truffle like shape with no stem/base.\
+- **Spore Print Color:** Olive brown to yellow brown\
+- **Microscopic Features (if available):** Smooth ellipsoidal spores that are 7-9 by 3-5 um.\
+- **Other Diagnostic Characters:** Earthy odor, spore bearing tissue turns spongy when mature\
+- **Similar Species / Potential Confusions:** Rhizopogon luteolus, Rhizopogon roseolus, Rhizopogon ochraceorubens
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions):** Pacific, King, Kittitas, Klickitat, Spokane, Pend Oreille. Can be found in regions with that have coastal dunes, montane forests, and pine forests\
+
+- **Geographic Distribution in WA:** Higher concentration around Western Washington and borders of the state\
+
+- **Elevation Range:** sea level to mid elevations with montane forests\
+
+- **Habitat Types / Substrate Preferences:** sandy soils in coastal dunes, montane forests, and interior pine forests
+
+- **Host Associations (if applicable):** Two and three needle pines
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Rhizopogon = 118137)
+rhizopogon_data <- get_inat_obs(taxon_id = 118137, maxresults = 10000)
+
+# 2. Convert to sf object
+rhizopogon_sf <- rhizopogon_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(rhizopogon_sf))
+
+# 4. Keep points inside WA
+rhizopogon_wa <- rhizopogon_sf[st_within(rhizopogon_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = rhizopogon_wa, color = "purple", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Rhizopogon occidentalis in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:** September through March\
+- **Seasonal Notes:** Peaks September through November
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+rhizopogon_data <- rhizopogon_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- rhizopogon_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orchid4", alpha = 0.5) +
+  geom_line(color = "purple4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Rhizopogon occidentalis") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** Ectomycorrhizal mutualists
+
+- **Substrate / Decomposition Role:** sandy soils and soils near pine trees
+
+- **Interactions:** Small mammals eat fruiting bodies which disperse spores. They are mutualists with two and three needle pines as well as Sitka spruce.\
+
+- **Environmental Sensitivity / Indicators:** Grow best in newly forested areas with low competition
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:** Common\
+
+- **Conservation Status (state, federal, red list):** Not of concern in WA
+
+- **Threats / Pressures:** No threats, but grows best in areas with low competition\
+
+- **Management or Monitoring Notes:** When growing, has a low likelihood of long term establishment
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:** Edible\
+- **Traditional / Cultural Uses:** No traditional use but has potential for use in the lumber industry\
+- **Medicinal / Bioactive Compounds:** None for this specific species\
+- **Cautions / Warnings:** No cautions, only describe the taste as mild
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources:
+
+  Kennedy, Peter G.; Bruns, Thomas D. (May 2005). ["Priority effects determine the outcome of ectomycorrhizal competition between two *Rhizopogon* species colonizing *Pinus muricata* seedlings"](https://doi.org/10.1111%2Fj.1469-8137.2005.01355.x)
+
+  GRUBISHA, LISA C.; KRETZER, ANNETTE M.; BRUNS, THOMAS D. (September 2005). "Isolation and characterization of microsatellite loci from the truffle-like ectomycorrhizal fungi Rhizopogon occidentalis and Rhizopogon vulgaris". *Molecular Ecology Notes*.\
+
+- Field Guides / Online Resources:
+
+  [Wood,M.(2015).Californiafungi:Rhizopogonoccidentalis.Mykoweb.Com.
+  https://www.mykoweb.com/CAF/species/Rhizopogon_occidentalis.html](https://www.mykoweb.com/CAF/species/Rhizopogon_occidentalis.html){.uri}
+
+  A Field Guide to the Rare Fungi of California’s National Forests by Noah Siegel, Else C. Vellinga, Christian Schwarz, Michael A. Castellano & Diane Ikeda
+
+  iNaturalist. (n.d.). Rhizopogon occidentalis. Retrieved October 20, 2026, from <https://www.inaturalist.org/taxa/118137-Rhizopogon-occidentalis#articles-tab>
+
+- Herbarium / Specimen Records (if applicable):
+
+  WTU Herbarium, Burke Museum, University of Washington. (2026a). *Rhizopogon occidentalis - burke herbarium image collection*. Burkeherbarium.Org. <https://burkeherbarium.org/imagecollection/taxon.php?Taxon=Rhizopogon%20occidentalis>
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![Cap View](images/medium.jpeg){width="240"}\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Two fruiting bodies of *Rhizopogon occidentalis* next to a sliced one; Brandi Barbee
+
+  </p>
+
+  ![Underside / Hymenium](images/large.jpg){width="413"}\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Measured fruiting body of *Rhizopogon occidentalis;* Ethan Gilmore
+
+- **Habitat Photo:**
+
+  ![Habitat](images/large.jpeg){width="353"}\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Rhizopogon occidentalis* growing next to Pine trees; Vitorda Silva
+
+  </p>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations: Can be misidentified as other false truffles especially if they are also *Rhizopogon*. Fruiting bodies being underground can contribute to a lower observation reporting.\
+
+- Questions / Uncertainties: Other fungi part of *Rhizopogon* are emerging as possible functional fungi in medical research, but not *Rhizopogon occidentalis* specifically. Unsure if *Rhizopogon occidentalis* could potentially have medicinal benefits as well.\
+
+- Fun facts:
+
+  -Could be potentially useful in the lumber industry
+
+  -Although it is edible, it isn't commonly used in cooking due to its mild unappealing taste
+
+------------------------------------------------------------------------

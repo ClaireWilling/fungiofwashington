@@ -3,9 +3,16 @@ title: "Mushroom Collection in WA"
 format:
   html:
     toc: true
-    page-layout: full
-
+      page-layout: full
 ---
+
+echo "# fungiofwashington" >> README.md
+git init
+git add README.md
+git commit -m "first commit"
+git branch -M main
+git remote add origin git@github.com:ClaireWilling/fungiofwashington.git
+git push -u origin main
 
 This interactive map shows mushroom collection zones across Washington, including National Forests, State Parks, Tribal Lands, and National Parks. Hover over or click a region to see collection status, seasonal limits, and additional information provided by the managing agencies.
 

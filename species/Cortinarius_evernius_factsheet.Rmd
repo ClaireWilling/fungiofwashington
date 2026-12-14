@@ -1,0 +1,209 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2025-10-13"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+
+install.packages(
+  "rnaturalearthhires",
+  repos = "https://ropensci.r-universe.dev",
+  type = "source"
+)
+```
+
+**Group Members: Max Caldas**
+
+**Species Name: Cortinarius evernius**
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current): Cortinarius evernius**\
+- **Synonyms / Former Names: Agaricus Evernius Fr.**\
+- **Common Name(s): Silky Webcap**\
+- **Taxonomic Authority / Citation:** <https://www.inaturalist.org/taxa/381907-Cortinarius-evernius#articles-tab> and <https://mycodb.fr/fiche.php?genre=Cortinarius&espece=evernius>\
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family): Fungi / Basidiomycetes/ Agaricomycetes/ Agaricales / Cortinariaceae**
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** Tall stem with a notable reddish an almost convex or flat cap at maturity, though some remain concave. identifiable by its rusty brown gills and zigzag white pattern on its violet stem. Additionally a partial veil tends to be present.\
+- **Cap / Pileus Characteristics: When young the cap is reddish and conical, when mature the cap is more umbonate with white on the side of the cap.**\
+- **Gills / Pores / Spines / Teeth / Etc.: The gills are notched, thin, violet and then brown.**\
+- **Stipe / Stem / Attachment / Ring / Volva / Base: A tall tinted violet stem with whitish remnants of a partial vail appearing to cause a zig-zag pattern on the stem.**\
+- **Spore Print Color: The spores are rusty brown**\
+- **Microscopic Features (if available):** The spores are elliptical\
+- **Other Diagnostic Characters:** typically bears a partial veil, a waxy or silky cap when dry.\
+- **Similar Species / Potential Confusions:** Commonly confused with other Cortinarius mushrooms, Brunneus and Vernus
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions): Present in the greater PNW, Western Canada, some parts of Russia and Finland**\
+- **Geographic Distribution in WA: Holds great favor to grow in western Washington due to the preferred damper environment, with great density in the Olympic peninsula and islands surrounding.**\
+- **Elevation Range: Seemingly prefers lower elevation environments closer to water level.**\
+- **Habitat Types / Substrate Preferences:** (forest type, soil, leaf litter, dead wood, etc.) They prefer coniferous forests or swamp-like environments, prefers to be in mossy areas that hold moisture for longer periods of time with some leaf litter in the surrounding area.
+- **Host Associations (if applicable): N/A**
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Hygrocybe singerii = 118316)
+hygrocybe_data <- get_inat_obs(taxon_id = 381907, maxresults = 10000)
+
+# 2. Convert to sf object
+hygrocybe_sf <- hygrocybe_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(hygrocybe_sf))
+
+# 4. Keep points inside WA
+hygrocybe_wa <- hygrocybe_sf[st_within(hygrocybe_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = hygrocybe_wa, color = "purple", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Cortinarius Evernius in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA: Most commonly seen in fall but is typically identified from June to December**\
+- **Seasonal Notes:** Historically October and Novermber are favorable for searching for this mushroom in the PNW, though that time may shift to slightly earlier/later due to climate change.
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+hygrocybe_data <- hygrocybe_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- hygrocybe_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orchid4", alpha = 0.5) +
+  geom_line(color = "purple4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Cortinarus Evernius") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** (saprotroph, mycorrhizal, parasite, etc.) these mushrooms are ectomycorrhizal for coniferous trees supplying nitrogen and phosphorus to their roots\
+- **Substrate / Decomposition Role:** Contributes to nutrient cycling in the soil supporting growth via inputting nitrogen and phosphorus into the soil\
+- **Interactions:** (plants, animals, other fungi, pathogens) These fungi interact with coniferous trees most frequently forming a mycorrhizal relationship\
+- **Environmental Sensitivity / Indicators:** A large amount of these fungi present in an area would likely be a indicator of poor soil health and a relative abundance of natural matter to decay into supporting said soil health, additionally an abundance of moisture and storage of said moisture for prolonged periods of time.
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:** In Washington these mushrooms appear to not be particularly rare but are not considered abundant due to their growing habits\
+- **Conservation Status (state, federal, red list):** For the greater PNW these fungi are considered vulnerable but not insecure\
+- **Threats / Pressures:** The greatest threat currently is likely climate change, increasing temperatures decreasing rainfall and lowering general forest populations makes the relationships these fungi need to survive much more difficult to maintain.\
+- **Management or Monitoring Notes:**
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:** Edibility is not recommended due to related and visually similar species being deadly poisonous\
+- **Traditional / Cultural Uses:** This seemingly has minimal or no cultural/traditional uses due to it being widely considered inedible\
+- **Medicinal / Bioactive Compounds:** This seemingly has no medicinal usage due to it being considered inedible.\
+- **Cautions / Warnings:** Though this mushroom may not be toxic its widely considered inedible and too easily confused with similar mushrooms that are incredibly poisonous.
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources: Bibliography of Gaston Garnier's Cortinaires\
+- Field Guides / Online Resources: Inaturalist has a significant abundance of additional sources available.\
+- Herbarium / Specimen Records (if applicable):
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![](images/Cortinarius%20Evernius%20Fruiting%20Body.jpg)
+
+  Description; Several fruiting bodys of Cortinarius Evernius in their natural environment, Photo Credit: INaturalist Frederico Calledda
+
+  ![](images/Cortinarius%20Evernius%20Attached%20Veil.jpg){width="481"}
+
+  Description; the underbelly of two Cortinarius Evernius demonstrating the choice for its initial naming with silky weblike structures forming an attached veil in its younger stages. This addiitonally demonstrates the coniferous environment this fungi favors surrounded by trees and dense moss which helps hold moisture.\
+  Photo Credit: Inaturalist, jozecxotic\
+  \
+  \
+  \
+  \
+  ![](images/Cortinarius%20evernius%2021223%20spores_small.jpg)
+
+  Description: This image contains a microscopic image of the shape of the Cortinarius Evernius spores\
+  Photo Credit: <https://mushroomhobby.com/legacy/Gallery/Cortinarius/Cortinarius%20evernius/index.htm>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations: Found in moist acidic soils, stem changes from violet to being layered with white spots due to its veil becoming detached. Often growing in clumps but not on top of itself\
+- Questions / Uncertainties: Not a significant amount of easily accessible information is shown to be present for this Fungi, occasionally conflicting information shows up. Though perhaps this is insufficient searching on my part\
+- Fun facts: Reported to taste sweet but of no edible interest beyond that.
+
+------------------------------------------------------------------------

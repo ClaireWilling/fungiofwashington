@@ -1,0 +1,272 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2026-10-19"
+output:
+  html_document: default
+  pdf_document: default
+editor_options: 
+  markdown: 
+    wrap: 72
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+
+install.packages(
+  "rnaturalearthhires",
+  repos = "https://ropensci.r-universe.dev",
+  type = "source"
+)
+
+```
+
+**Group Members:** Aishe Nurmyradova
+
+**Species Name:** Dacrymyces chrysospermus
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):** Dacrymyces chrysospermus
+- **Synonyms / Former Names:** Dacrymyces palmatus
+- **Common Name(s):** witch's butter, orange jelly spot, orange jelly
+- **Taxonomic Authority / Citation:** Berk. & M.A. Curtis
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):**
+  \
+  Fungi / Basidiomycota / Dacrymycetes / Dacrymycetales /
+  Dacrymycetaceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** Irregular, jelly-like clump appearing
+  lobed, rounded, or fan shaped. Translucent bright orange coloration to
+  reddish orange or brown with age and discoloration. Size ranges 1-6 cm
+  wide and 0.5-4 cm tall.
+- **Cap / Pileus Characteristics:** n/a
+- **Gills / Pores / Spines / Teeth / Etc.:** n/a
+- **Stipe / Stem / Attachment / Ring / Volva / Base:** The stipe is
+  short, usually indistinct, and is whitish orange to pale orange in
+  color.
+- **Spore Print Color:** Spore color ranges orange to a golden orange.
+  Spore prints are not able to be completed with jelly mushrooms due to
+  not having a surface specifically for spore dispersal, so the color is
+  observed microscopically.
+- **Microscopic Features:** Spores are oblong in shape. Basidia are
+  tuning-fork shaped and hyphae are multi-septate.
+- **Other Diagnostic Characters:** n/a
+- **Similar Species / Potential Confusions:**\
+  Tremmela mesenterica Dacrymyces stillatus Only easily distinguishable
+  by associated wood substrate or microscopically.
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions):** Found throughout the Pacific
+  Northwest, including Washington. Also found in Europe and throughout
+  various regions of North America.
+- **Geographic Distribution in WA:** Found in wetter habitats, primarily
+  west of Cascades.
+- **Habitat Types / Substrate Preferences:** Grows mainly on dead or
+  decaying conifer wood, especially fallen logs, stumps and barkless
+  wood. Often found in clusters and during wet periods, particularly
+  winter and spring.
+- **Host Associations:** Primarily associated with dead conifer trees,
+  where it acts as a wood-decomposing fungus. Occasionally reported
+  growing on alder trees.
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Dacrymyces chrysospermus = 118028)
+dacrymyces_data <- get_inat_obs(taxon_id = 118028, maxresults = 10000)
+
+# 2. Convert to sf object
+dacrymyces_sf <- dacrymyces_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(dacrymyces_sf))
+
+# 4. Keep points inside WA
+dacrymyces_wa <- dacrymyces_sf[st_within(dacrymyces_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = dacrymyces_wa, color = "orange", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Dacrymyces chrysospermus in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:** Year round
+
+- **Seasonal Notes:** Very moisture dependent, in drier seasons mushroom
+  will dry/harden until water returns. In less wet environments,
+  fruiting occurs primarily spring and before the onset of winter.
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+dacrymyces_data <- dacrymyces_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- dacrymyces_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "goldenrod1", alpha = 0.5) +
+  geom_line(color = "orange2", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Dacrymyces chrysospermus") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** Saprotrophic fungus that acts as a
+  decomposer.
+- **Substrate / Decomposition Role:** Breaks down dead wood and helps
+  recycle nutrients back into the ecosystem.
+- **Interactions:** Its fruiting bodies are eaten by slugs and snails.
+- **Environmental Sensitivity / Indicators:** Fruiting bodies are more
+  noticeable during wet weather, especially in winter and spring. Their
+  presence may indicate moist conditions and ongoing wood composition.
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:** Relatively abundant in preferred
+  habitat.
+- **Conservation Status (state, federal, red list):** Secure in Canada,
+  and assumed secure in the United States.
+- **Threats / Pressures:** n/a
+- **Management or Monitoring Notes:** n/a
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:** Edible but tasteless.
+- **Medicinal / Bioactive Compounds:** Reported potential for
+  respiratory, circulatory and cancer-related treatments; not clinically
+  established.
+- **Cautions / Warnings:** May be confused with similar-looking jelly
+  fungi. Proper identification is important before consumption.
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- **Field Guides / Online Resources:**
+
+  iNaturalist:
+  <https://www.inaturalist.org/taxa/118028-Dacrymyces-chrysospermus#articles-tab>
+
+  NatureServe:
+  <https://explorer.natureserve.org/Taxon/ELEMENT_GLOBAL.2.1215506/Dacrymyces_chrysospermus>
+
+  Mykoweb:
+  <https://www.mykoweb.com/CAF/species/Dacrymyces_chrysospermus.html>
+
+  Mushroom Expert:
+  <https://mushroomexpert.com/fungionwood/jelly%20fungi/species%20pages/Dacrymyces%20chrysospermus.htm>
+
+  10,000 Things of the Pacific Northwest:
+  <http://10000thingsofthepnw.com/2021/01/01/dacrymyces-chrysospermus/>
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photo:**
+
+  ![Fruiting Body (photo credit: Michael
+  Woods)](Dacrymyces_chrysospermus(mgw-01).jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Fruiting Body; Photo credit: Michael Wood
+
+  </p>
+
+- **Habitat Photo:**
+
+  ![Habitat](Dacrymyces palmatus habit GE.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Habitat; Photo credit: Gary Emberger
+
+  </p>
+
+- **Microscopy Photo:**
+
+  ![Microscopy](Dacrymyces_chrysospermus(fs-03).jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Photomicrograph Showing Tuning-fork Badisium; Photo credit: Fred
+  Stevens
+
+  </p>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- **Fun fact:** In European folklore, homes with witch's butter found on
+  its gate or door way have been cursed by a witch. The only way to
+  dispel the curse is to puncture the mushroom and drain the liquid from
+  it.
+
+------------------------------------------------------------------------

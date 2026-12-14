@@ -1,0 +1,352 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2025-10-13"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+
+install.packages(
+  "rnaturalearthhires",
+  repos = "https://ropensci.r-universe.dev",
+  type = "source"
+)
+```
+
+**Group Members:** Emmie Mathieu, Rowan McCann
+
+**Species Name:** *Gomphus clavatus*
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):**
+
+  *Gomphus clavatus*\
+
+- **Synonyms / Former Names:**
+
+  *Cantharellus clavatus*\
+
+- **Common Name(s):**
+
+  pig's ears or violet chantrelle
+
+- **Taxonomic Authority / Citation:**
+
+  iNaturalist
+
+  (N.d.). Inaturalist.org. Retrieved October 17, 2026, from <https://www.inaturalist.org/taxa/54121-Gomphus-clavatus#map-tab>
+
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):**
+
+  - Kingdom: Fungi
+
+  - Phylum: Basidiomycota, Subphylum: Agaricomycotina
+
+  - Class: Agaricomycetes, Subclass: Phallomycetidae
+
+  - Order: Gomphales
+
+  - Family: Gomphaceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** (size, shape, color, texture)
+
+  - 6-20 cm or more high, cylindrical or club shaped w/flattened top
+
+  - Grows in clusters
+
+  - light purplish to purplish tan to olive brown, olive buff, tan, or yellowish buff\
+
+- **Cap / Pileus Characteristics:**
+
+  - plane or depressed
+
+  - uplifted, often wavy lobed margin
+
+  - smooth or breaking up into minute scales
+
+  - flesh is thick, firm, white, or buff, mild odor
+
+- **Gills / Pores / Spines / Teeth / etc.**
+
+  - dull purplish veined spore-producing suface
+
+  - numerous shallow, blunt, deeply decurrent, forking veins or wrinkles which occasionally give it a poroid appearance
+
+- **Stipe / Stem / Attachment / Ring / Volva / Base:**
+
+  - three to five cm long, 1-3 cm thick
+
+  - continuous with cap, central or off center, often fused together below and equal or narrow at base
+
+  - often curved, solid, firm, buff to pale purple
+
+- **Spore Print Color:**
+
+  - pale tan to pale ocher\
+
+- **Microscopic Features (if available):** (spore size & shape, cystidia, etc.)
+
+  Unavailable\
+
+- **Other Diagnostic Characters:** (odor, bruising reactions, latex, color change, etc.)
+
+  - Mild taste and odor\
+
+- **Similar Species / Potential Confusions:**
+
+  - *Pseudocraterellus pseudoclavatus* (formally *Gomphus)*
+  - *Gomphus crassipes*
+  - *Gomphus ludovicianus*
+  - *Turbinellus floccosus*
+  - *Turbinellus kauffmanii*
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions):**\
+  *Gomphus clavatus* has been found in the following counties (in alphabetical order): Challam, Chelan, Clark, Cowlitz, Grays Harbor, Jefferson, King, Kitsap, Kittitas, Klickitat, Lewis, Mason, Pacific, Pend Oreille, Pierce, Skagit, Skamania, Snohomish, Spokane, Thurston, Whatcom, and Yakima.
+
+- **Geographic Distribution in WA:**\
+  Generally located in the mountains of Western Washington (generally Cascades and Olympics. Some specimens were found in the lowlands of Western Washington, and a few were even found in the northeastern corner of Washington).
+
+- **Elevation Range:**\
+  More common in elevations above 2,000 feet, though can be found below that elevation.
+
+- **Habitat Types / Substrate Preferences:** (forest type, soil, leaf litter, dead wood, etc.)
+
+  *Gomphus clavatus* tends to grow in conifer forests. It prefers areas that are moist and shady, and have lots of leaf litter or woody debris. Grows in the soil.
+
+- **Host Associations (if applicable):**
+
+  N/A
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Gomphus clavatus = 54121)
+gomphus_data <- get_inat_obs(taxon_id = 54121, maxresults = 10000)
+
+# 2. Convert to sf object
+gomphus_sf <- gomphus_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(gomphus_sf))
+
+# 4. Keep points inside WA
+gomphus_wa <- gomphus_sf[st_within(gomphus_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = gomphus_wa, color = "purple", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Gomphus clavatus in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:**\
+  August, September, October, November, and December.
+
+- **Seasonal Notes:** (peak times, moisture dependence, etc.)
+
+  Fruiting bodies appear beginning of August and will continue to appear until the end of the year. Peak appearance is in October.
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+gomphus_data <- gomphus_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- gomphus_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orchid4", alpha = 0.5) +
+  geom_line(color = "purple4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Gomphus clavatus") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** (saprotroph, mycorrhizal, parasite, etc.)
+
+  *Gomphus clavatus* is an ectomychorrhizal fungus.
+
+- **Substrate / Decomposition Role:**
+
+  Prefers moist, shady areas, with a lot of leaf litter or rotting wood and coniferous trees.
+
+- **Interactions:** (plants, animals, other fungi, pathogens)
+
+  *Gomphus clavatus* associates with a variety of coniferous trees, particularly spruces and firs.\
+
+- **Environmental Sensitivity / Indicators:**
+
+  Success of *Gomphus clavatus* is dependent upon the health of conifers. Wildfires, deforestation, and other means of harm to coniferous forest will also harm *Gomphus clavatus.*
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:**
+
+  Rare but evenly distributed\
+
+- **Conservation Status (state, federal, red list):**\
+  *Gomphus clavatus* is declining in many parts of Europe and is placed on the red list. It has gone completely extinct in Great Britain and is under legal protection in Slovakia, Slovenia, and Hungary. It is not threatened in North America.
+
+- **Threats / Pressures:**
+
+  Deforestation and the overall decline of conifers worldwide have removed habitat for *Gomphus clavatus*, which relies on conifers for nutrient exchange. This is especially prevalent in many parts of Europe. Excess nitrates in soil also reduce conifers' benefit from mutualism with ectomycorrhizal fungi and threaten these species.\
+
+- **Management or Monitoring Notes:**
+
+  Reducing logging, wildfires, and feetilizer use, as well as any other activity that would benefit coniferous forests, would directly contribute to the conservation of this fungus.
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:**\
+  Edible with a mild or bland flavor.
+
+- **Traditional / Cultural Uses:**\
+  Antioxidant.
+
+- **Medicinal / Bioactive Compounds:**\
+  Phenolic (protocatechuic acid, gallic acid, gentisic acid, vanillic acid, syringic acid, cinnamic acid, caffeic acid, ferulic acid) and flavonoid compounds.
+
+- **Cautions / Warnings:**
+
+  Can sometimes cause gastrointestinal upset.
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources:
+
+  Arora, D. (1990). *Mushrooms demystified: A comprehensive guide to the fleshy fungi* (2nd ed.). Ten Speed Press.\
+
+- Field Guides / Online Resources:
+
+  (N.d.). Inaturalist.org. Retrieved October 17, 2026, from <https://www.inaturalist.org/taxa/54121-Gomphus-clavatus#map-tab>\
+
+- Herbarium / Specimen Records (if applicable):
+
+  Herbarium, W. T. U., Burke Museum, & University of Washington. (n.d.). *Gomphus clavatus - Burke Herbarium Image Collection*. Burkeherbarium.org. Retrieved October 17, 2026, from <https://burkeherbarium.org/imagecollection/taxon.php?Taxon=Gomphus%20clavatus>
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![Cap View](Steve%20Trudell.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Close up of *Gomphus clavatus*; Photo credit: Steve Trudell
+
+  </p>
+
+  ![Underside / Hymenium](Harley%20Barnhart.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Multiple specimens of *Gomphus clavatus*; Photo credit: Harley Barnhart
+
+  </p>
+
+- **Habitat Photo:**
+
+  ![Habitat](Martin%20Shrattenholzer.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Gomphus clavatus* growing amongst needles and some woody debris, it's preferred habitat ; Photo credit: Martin Shrattenholzer
+
+  </p>
+
+- **Microscopy Photo (if available):**
+
+  ![Microscopy](path/to/image.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Description, Photo credit: Photographer Name
+
+  </p>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations:\
+
+- Questions / Uncertainties:\
+  We found it very difficult to find any information on Gomphus clavatus that was not from wikipedia style sources like iNaturalist.
+
+- Fun fact:
+
+  Often found infested with insects unless young!
+
+------------------------------------------------------------------------

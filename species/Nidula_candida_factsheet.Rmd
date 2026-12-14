@@ -1,0 +1,326 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2025-10-13"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+
+install.packages(
+  "rnaturalearthhires",
+  repos = "https://ropensci.r-universe.dev",
+  type = "source"
+)
+```
+
+**Group Members: Luciana Calle, Jaeden Roberts**
+
+**Species Name: *Nidula candida***
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):**\
+  *Nidula candida*
+
+- **Synonyms / Former Names:**\
+  *Nidularia candida Peck*
+
+- **Common Name(s):**\
+  Jellied Bird's Nest fungus, common gel bird's nest
+
+- **Taxonomic Authority / Citation:**\
+  Bull. Torr. Bot. Club 29: 271. 1902
+
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family):**
+
+  Kingdom Fungi, Phylum Basidiomycota, Class Agaricocomycetes, Subclass Agaricomycetidae, Suborder Agaricinaea, Family Nidulariaceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** (size, shape, color, texture)\
+  8-15 mm tall, 7.6 mm across mouth, finely tomentose to shaggy external texture, gray to gray-brown tomentum, silver-beige inside color with flaring mouth
+
+- **Cap / Pileus Characteristics:**\
+  light-gray to brown peridioles (1-2 mm) embed in gel (distinctive feature, lacking funiculus), infundibuliform cap shape, has tufted epiphragm (yellow-brown membrane lid)
+
+- **Gills / Pores / Spines / Teeth / Etc.:**\
+  NA
+
+- **Stipe / Stem / Attachment / Ring / Volva / Base:**\
+  direct attachment to substrate
+
+- **Spore Print Color:**\
+  colorless
+
+- **Microscopic Features (if available):** (spore size & shape, cystidia, etc.)\
+  spores 6-10 x 4-8 microns, elliptical to round, smooth
+
+- **Other Diagnostic Characters:** (odor, bruising reactions, latex, color change, etc.)\
+  Spore release mechanism: raindrops hit cup, gelatinous fluid is displaced and peridioles spring out and adhere to the surfaces 3-4 feet away, spores mature in peridioles and are released; fall to ground or consumed by herbivores (droppings)
+
+- **Similar Species / Potential Confusions:**
+
+  *Cyathus striatus, Cyathus stercoreus, Cyathus olla, Crucibulum laeve, Nidula niveotomentosa*
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions):**\
+  Found spread throughout the western side of Washington state in the following regions: Olympic mountains, Willapa Hills, the Cascades. Also found in the Rocky Mountains to the East.
+
+- **Geographic Distribution in WA:**\
+  Populations usually found about 1km away from one another in clusters throughout forests of Washington. 
+
+- **Elevation Range:**\
+  Found at lower elevations and at sub-alpine elevations (190-5,000 ft).
+
+- **Habitat Types / Substrate Preferences:** (forest type, soil, leaf litter, dead wood, etc.)
+
+  Gregarious to clustered on branches, stumps, woody debris, rotting wood, debris, soil, may grow out of old cups
+
+- **Host Associations (if applicable):**
+
+  Berry canes
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (nidula candiada = 120036)
+nidula_data <- get_inat_obs(taxon_id = 120036, maxresults = 10000)
+
+# 2. Convert to sf object
+nidula_sf <- nidula_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(nidula_sf))
+
+# 4. Keep points inside WA
+nidula_wa <- nidula_sf[st_within(nidula_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = nidula_wa, color = "purple", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Nidula candida in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:**\
+  October - December, February - April
+
+- **Seasonal Notes:** (peak times, moisture dependence, etc.)
+
+  Peak fruiting occurs in November and April; species is moisture dependent to form fruiting body and release peridioles. Cups can be found year-round with or without peridioles due to hardiness.
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+nidula_data <- nidula_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- nidula_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orchid4", alpha = 0.5) +
+  geom_line(color = "purple4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Hygrocybe singerii") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** (saprotroph, mycorrhizal, parasite, etc.)\
+  Decomposers/saprotropic; primarily grows on dead wood/organic matter and metabolizes it.
+- **Substrate / Decomposition Role:**\
+  Primary substrate: rotted wood and herbaceous in damp, wooded areas in the shade. 
+- **Interactions:** (plants, animals, other fungi, pathogens)\
+  Provides food via metabolizing and releasing nutrients to plants and animals. 
+- **Environmental Sensitivity / Indicators:**
+  - Very hardy 
+
+  - Can handle very high or very low temperatures for between 6hrs to 24 hours.
+
+  - Can also handle UV-C radiation. 
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:**\
+  Common (rarity)
+
+- **Conservation Status (state, federal, red list):**\
+  Not of concern (WA state), GNR- Global Status Not Yet Ranked (global)
+
+- **Threats / Pressures:**\
+  Drought, Habitat Destruction
+
+- **Management or Monitoring Notes:**
+
+  One individual can disperse over a kilometer, potentially through multiple rounds of reproduction.
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:**\
+  Not edible/too tough to consume
+
+  Not explicitly toxic.
+
+- **Traditional / Cultural Uses:**\
+  Used sometimes in Chinese medicine as a antimicrobial and antineurodegenerative.
+
+- **Medicinal / Bioactive Compounds:**\
+  Contains mainly cyathane diterpenoids which have antimicrobial/antineurodegenderative properties. 
+
+- **Cautions / Warnings:**
+
+  No specific cautions or warnings besides consumption of lookalike mushrooms. 
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources:\
+  <https://www.sciencedirect.com/science/article/pii/S1878614615000148>
+
+  <https://www.tandfonline.com/doi/full/10.1080/00275514.2025.2595894>
+
+  <https://www.fs.usda.gov/nrs/pubs/jrnl/2025/nrs_2025_kraistudomsook_001.pdf>
+
+  <https://pubs.acs.org/jafcau/article-abstract/71/17/6513/330490/Secondary-Metabolites-of-Bird-s-Nest-Fungi?redirectedFrom=fulltext>
+
+- Field Guides / Online Resources:\
+  [https://www.svims.ca/council/Bird's.htm](https://www.svims.ca/council/Bird's.htm){.uri}
+
+  <https://explorer.natureserve.org/Taxon/ELEMENT_GLOBAL.2.943010/Nidula_candida>
+
+  <https://www.mykoweb.com/CAF/species/Nidula_candida.html>
+
+  <https://www.inaturalist.org/taxa/120036-Nidula-candida>
+
+  <https://kagn.app/s/Nidula-candida?pack=explorer>
+
+- Herbarium / Specimen Records (if applicable):
+
+  <https://burkeherbarium.org/imagecollection/taxon.php?Taxon=Nidula%20candida>
+
+  <https://linnet.geog.ubc.ca/Atlas/Atlas.aspx?sciname=Nidula%20candida&noTransfer=0>
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![Cap View](images/Nidula_candida(nw-01).jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Top down view of Nidula candida cap on decomposing wood with peridioles inside the..; Photo credit: Nathan Wilson (mykoweb)
+
+  </p>
+
+  ![Side view](images/nidula-2-01.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Side view of fruiting body; Photo credit: Alan Rockefeller (iNaturalist)
+
+  </p>
+
+- **Habitat Photo:**
+
+  ![Habitat](images/habitat-nidula.jpg)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Nidula candida growing on decomposing log; Photo credit: Steve Trudell (Burke Herbarium)
+
+  </p>
+
+- **Microscopy Photo (if available):**
+
+  [![Microscopy](images/nidula-micro.jpg)](https://www.tandfonline.com/doi/full/10.1080/00275514.2025.2595894#d1e517)\
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Microscopy of peridiole in Nidula candida (Figure A depicting hyphla growth from peridiole and Figure B showing cross-section of dried peridiole), Photo credit: Lydia Petersons
+
+  </p>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations:
+
+  Peridioles contains basidiospores, which have been shown to withstand environmental pressures and chemicals (enzymes, detergent).
+
+  The splashing mechanism for peridioles can indicate a strategy for dispersal by animals feeding on the forest floor (as opposed to having a funicular cord).
+
+- Questions / Uncertainties:\
+  NA
+
+- Fun facts
+
+Each peridiole can contain up to 7 million (basidio)spores.
+
+------------------------------------------------------------------------

@@ -1,0 +1,261 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2025-10-13"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+
+install.packages(
+  "rnaturalearthhires",
+  repos = "https://ropensci.r-universe.dev",
+  type = "source"
+)
+```
+
+**Group Members:** Greta Beall, Jess Worline
+
+**Species Name:** Leccinum scabrum
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):** Leccinum scabrum\
+- **Synonyms / Former Names:** Formerly named "Boletus scaber" when first identified.\
+- **Common Names:** Birch Bolete, Scaber Stalk, Rough-Stemmed Bolete\
+- **Taxonomic Authority / Citation:** *Leccinum scabrum* (Bull.) Gray (1821)\
+- **Higher Classification:** Kingdom Fungi, Phylum Basidiomycota, Subphylum Agaricomycotina, Class Agaricomycetes, Order Boletales, Family Boletaceae
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** Medium to large fruiting body with a spongy, porous hymenium, brown cap and scabered white stalk.\
+
+- **Cap / Pileus Characteristics:** The cap is brown, varying slightly from darker brown to more grayish/tan, and can turn more olive with age. It is generally convex, though it flattens with age. The caps are typically 4-10 centimeters wide, with a smooth, dry to viscid surface
+
+- **Gills / Pores / Spines / Teeth / Etc.:** The pores are whitish when young, turning gray with age, and spongy.
+
+- **Stipe / Stem / Attachment / Ring / Volva / Base:** The stalk is 7-15 centimeters long and slim (0.5-1.5 centimeters thick at the top), and usually thicker at the base. The stalk is white but covered in brown to black scabers, which resemble tufted hairs, and are a defining feature of Leccinum.\
+
+- **Spore Print Color:** Brown spore print
+
+- **Microscopic Features:** The spores are 14-20 x 5-7 micrometers, and are smooth and elongated/spindle-shaped.
+
+- **Other Diagnostic Characters:** The flesh is white and usually doesn't discolor when cut, but the stalk can change to slightly brown or pink. The flesh turns black when cooked. The mushroom can hold water after rain and become spongy in texture.\
+
+- **Similar Species / Potential Confusions:** There are numerous other *Leccinum* boletes that appear very similar to the birch bolete. For example, *L. holopus* appears very similar but is paler, and *L. oxydabile* which has firmer, pinker flesh. There are other species that can be distinguished microscopically or because they have different mycorrhizal relationships. For example, *L. montanum* and *L. snellii* appear very similar to the birch bolete but grow around aspen, not birch.
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range:** According to the Burke Herbarium, it has been found in Skagit, Clallam, Mason, King, Pierce, and Chelan county in Washington. iNaturalist reports findings throughout the state, but also primarily in Western Washington.\
+
+- **Geographic Distribution in WA:** The birch bolete is common in urban and suburban areas in Washington (wherever birch trees have been planted), and less common in natural areas. However, it has also been found under native birches in Washington.\
+
+- **Elevation Range:** Birch boletes are limited in elevation range to where birch trees can grow. They can therefore be found near sea level to around 5,000 feet, depending on the climate.\
+
+- **Habitat Types / Substrate Preferences:** Birch boletes grow exclusively under or near birch trees, and are common throughout the northern hemisphere wherever birch grows. They are native to Europe and were introduced to the Pacific Northwest, likely due to the planting of non-native ornamental birches.
+
+- **Host Associations:** The birch bolete forms a mycorrhizal relationship with birch trees.
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Hygrocybe singerii = 118316)
+hygrocybe_data <- get_inat_obs(taxon_id = 63232, maxresults = 10000)
+
+# 2. Convert to sf object
+hygrocybe_sf <- hygrocybe_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(hygrocybe_sf))
+
+# 4. Keep points inside WA
+hygrocybe_wa <- hygrocybe_sf[st_within(hygrocybe_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = hygrocybe_wa, color = "purple", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Leccinum scabrum in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:** They can be found fruiting in the summer and fall, primarily from September to November.\
+- **Seasonal Notes:** Fruiting peaks in mid-September.
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+hygrocybe_data <- hygrocybe_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- hygrocybe_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orchid4", alpha = 0.5) +
+  geom_line(color = "purple4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Leccinum scabrum") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** Ectomycorrhizal fungi.\
+- **Substrate / Decomposition Role:** Birch boletes have no substrate or decomposition role, since they source sugars and carbons through a mycorrhizal relationship.\
+- **Interactions:** Obligate interactions with birch trees. Birch boletes aid the trees in nutrient and water acquisition, and protect them from heavy metals in the soil by acting as a filter.\
+- **Environmental Sensitivity / Indicators:** Birch boletes tend to accumulate heavy metals. This accumulation is positively correlated with rising soil pH, so by examining the heavy metal composition in this fungus we can derive the health of the soil. Certain metals such as lead, aluminum and iron only accumulate in birch boletes when their levels are higher than usual in the soil, indicating heavy contamination for that area.
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:** Moderately abundant.\
+- **Conservation Status:** The birch bolete is not listed as threatened or endangered in either Washington or the greater United States. It is also not listed for extinction risk on the IUCN red list. It is, however, listed as a vulnerable species in the northernmost Canadian provinces.\
+- **Threats / Pressures:** Shifting climate patterns during their limited fruiting window are a threat to this species, as well as the destruction of birch tree communities for various reasons such as wildfires and deforestation.\
+- **Management or Monitoring Notes:** Proper management of birch trees is the best way to indirectly manage the birch bolete, as the two are closely interconnected.
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:** The fruiting bodies are edible in moderation, though they can contain high levels of heavy metals due to their placement near roads or other infrastructure for example.\
+- **Traditional / Cultural Uses:** Birch boletes are a symbol of prosperity in some Slavic folklore, and are also frequently used for culinary purposes in many European countries such as Russia, Finland, Poland and Lithuania.\
+- **Medicinal / Bioactive Compounds:** Birch boletes are found to have antimicrobial properties towards E. coli and S. aureus. It also has antioxidant potential, although it is reduced by cooking.\
+- **Cautions / Warnings:** Mushrooms must be consumed when young and firm, then thoroughly cooked for 15-20 minutes in order to break down select polysaccharides that are indigestible to humans. As they age, concentrations of these polysaccharides increase, especially in the stipe.
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources:
+
+  Arora, D. (1986). *Mushrooms demystified* (2nd ed.). Ten Speed Press.\
+
+- Field Guides / Online Resources:
+
+  Gargano, et al. (2024). Nutritional contents and antimicrobial activity of the culinary-medicinal mushroom leccinum scabrum. *Mycology*, *16*(1), 402–412. PubMed Central. [https://doi.org/10.1080/21501203.2024.2342519\\](https://doi.org/10.1080/21501203.2024.2342519\){.uri}
+
+  Šnirc, et al. (2023). Risk assessment of the wild Edible Leccinum mushrooms consumption according to the total mercury content. *Journal of Fungi*, *9*(3), 287. <https://doi.org/10.3390/jof9030287>
+
+  Sotek, et al. (2025). Bioactive compounds and antioxidant activity of boletus edulis, imleria badia, leccinum scabrum in the context of environmental conditions and heavy metals bioaccumulation. *Molecules*, *30*(15), 3277. <https://doi.org/10.3390/molecules30153277>
+
+  Budau, et al. (2026). The genus leccinum: Global advances in taxonomy, ecology, nutritional value, and environmental significance. *Journal of Fungi (Basel, Switzerland)*, *12*(1), 70. PubMed Central. <https://doi.org/10.3390/jof12010070>
+
+  *Leccinum scabrum*. (2026, October 2). NatureServe Explorer. <https://explorer.natureserve.org/Taxon/ELEMENT_GLOBAL.2.911860/Leccinum_scabrum>
+
+  *Brown Birch-Bolete*. (n.d.). iNaturalist. <https://www.inaturalist.org/taxa/63232-Leccinum-scabrum#articles-tab>
+
+  Stefano Gabryel. (2026, February 6). *Birch Bolete (leccinum scabrum): Rare in Tuscany*. Stefano Gabryel. <https://stefanogabryel.net/blog/leccinum-scabrum-birch-bolete-tuscany/>
+
+  Featherstone, N. (2022, November 23). *What animals eat bolete mushrooms?* Forest Wildlife. <https://www.forestwildlife.org/what-animals-eat-bolete-mushrooms/>
+
+- Herbarium / Specimen Records:
+
+  WTU Herbarium, Burke Museum, University of Washington. (2019). *Leccinum scabrum - burke herbarium image collection*. Burkeherbarium.Org. <https://burkeherbarium.org/imagecollection/taxon.php?Taxon=Leccinum%20scabrum>
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![](images/krzysztofniewolny-leccinum-scabrum-5574976.jpg)
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Leccinum scabrum* fruiting body. Photo credit: Krzysztof Niewolny
+
+  </p>
+
+  ![](images/krzysztofniewolny-mushroom-6595593.jpg)
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Pores of *Leccinum scabrum.* Photo credit: Krzystof Niewolny
+
+  </p>
+
+- **Habitat Photo:**
+
+  ![](images/L.%20Scabrum%20Habitat.jpg)
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  Example of *Leccinum scabrum* native habitat: Białowieża Forest, Poland. Photo credit: Marek Wołkowycki
+
+  </p>
+
+- **Microscopy Photo:**
+
+  ![](images/L.%20Scabrum%20Basidiospores-01.jpg)
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  *Laccinum scabrum* basidiospores. Photo credit: G. Venturella, F. Cirlincione, and G. Mirabile (University of Palermo)
+
+  </p>
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Field Notes / Observations: Due to black scabers on a whitish stipe, fruiting bodies look a lot like the birch trees they grow alongside.\
+- Questions / Uncertainties: It is still uncertain if antioxidants in birch boletes could be beneficial to human health. More research is needed to determine if they can be digested and absorbed in meaningful amounts.\
+- Fun facts: Squirrels, birds, and many other animals eat birch boletes.
+
+------------------------------------------------------------------------

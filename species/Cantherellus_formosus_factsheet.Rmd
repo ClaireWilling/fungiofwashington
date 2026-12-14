@@ -1,0 +1,252 @@
+---
+title: 'Fungi of Washington: Species Profile & Infographic'
+date: "2026-10-19"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+packages <- c(
+  "rinat", "dplyr", "sf", "ggplot2",
+  "rnaturalearth", "rnaturalearthdata",
+  "lubridate", "devtools"
+)
+
+# Install any that aren't already installed
+installed <- packages %in% installed.packages()
+if (any(!installed)) {
+  install.packages(packages[!installed])
+}
+
+# Load all packages
+lapply(packages, library, character.only = TRUE)
+
+install.packages(
+  "rnaturalearthhires",
+  repos = "https://ropensci.r-universe.dev",
+  type = "source"
+)
+
+```
+
+**Group Members: Kendall Origer, Ellianah Weibel**
+
+**Species Name:** *Cantharellus formosus*
+
+------------------------------------------------------------------------
+
+## 1. Taxonomy & Nomenclature
+
+- **Scientific Name (current):** *Cantharellus formosus*\
+- **Synonyms / Former Names:** misidentified as: *Cantharellus cibarius* (golden chanterelle \
+- **Common Name(s): Pacific Golden Chanterelle** \
+- **Taxonomic Authority / Citation:** E. J. H. Corner 1966\
+- **Higher Classification (Kingdom / Phylum / Class / Order / Family): (Fungi /** Basidiomycota / Agaricomycota / Agaricomycetes / Cantharellales / Cantharellaceae)
+
+------------------------------------------------------------------------
+
+## 2. Morphology & Identification
+
+- **Fruiting Body Description:** (size, shape, color, texture)\
+  Brightly colored cap ranging from dull orange to brown orange; large body (up to 14 cm across); depressed to uplifted cap; firm and fibrous texture, Hymenium deeply ridged, pale orange yellow often with pink cast running from cap edge down to the stem
+- **Cap / Pileus Characteristics:**\
+  Dull orange to brown orange cap, often with small slightly darker scales
+- **Gills / Pores / Spines / Teeth / Etc.:**\
+  Does not possess true gills, instead has false gills with blunt thick ridges decurrent to stipe
+- **Stipe / Stem / Attachment / Ring / Volva / Base:**\
+  Funnel shaped (tapering downward from cap to base
+- **Spore Print Color:**\
+  Yellowish white
+- **Microscopic Features (if available):** (spore size & shape, cystidia, etc.)\
+  Basidiospores ellipsoid, smooth, colorless, 7.2-9.2 x 4.7-6.1 µ m; clamp connections abundant in all tissue
+- **Other Diagnostic Characters:** (odor, bruising reactions, latex, color change, etc.)\
+  Firm flesh, fibrous, when bruised yellowing slightly eventually darkening to dull ochre; odor faint, fruity like apricot
+- **Similar Species / Potential Confusions:** Woolly pine spike (Chroogomphus tomentosus), False chanterelle (Hygrophoropsis aurantiaca), Orange hedgehogs (Hydnum repandum and Hydnum umbilicatum), Poison Pax (Paxillus involutus)
+
+------------------------------------------------------------------------
+
+## 3. Distribution & Habitat in Washington
+
+- **Range (counties or regions):**\
+  Western side of the Cascades (Northern British Columbia to Northern California)
+
+- **Geographic Distribution in WA:**\
+  West of the cascades
+
+- **Elevation Range:**\
+  Sea level to coastal forests (up to \~2,000 ft)
+
+- **Habitat Types / Substrate Preferences:** (forest type, soil, leaf litter, dead wood, etc.)
+
+  Temperate coniferous rainforests
+
+- **Host Associations (if applicable):** Spruce, Douglas-fir, Hemlock
+
+```{r Distribution-map-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# 1. Get records by taxon_id (Cantherellus formosus = 120443)
+cantherellus_data <- get_inat_obs(taxon_id = 120443, maxresults = 10000)
+
+# 2. Convert to sf object
+cantherellus_sf <- cantherellus_data %>%
+  filter(!is.na(latitude), !is.na(longitude)) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+# 3. Get WA state polygon
+wa_state <- ne_states(country = "United States of America", returnclass = "sf") %>%
+  filter(name == "Washington") %>%
+  st_transform(st_crs(cantherellus_sf))
+
+# 4. Keep points inside WA
+cantherellus_wa <- cantherellus_sf[st_within(cantherellus_sf, wa_state, sparse = FALSE), ]
+
+# 5. Plot
+ggplot() +
+  geom_sf(data = wa_state, fill = "gray95", color = "black") +
+  geom_sf(data = cantherellus_wa, color = "orange", alpha = 0.6, size = 2) +
+  labs(
+    title = "iNaturalist Observations of Cantherellus formosus in Washington State",
+    caption = "Data source: iNaturalist"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 4. Seasonality & Phenology
+
+- **Months of Fruiting in WA:** July - December\
+
+- **Seasonal Notes:** (peak times, moisture dependence, etc.)
+
+  September - November
+
+  Prefers well-draining soils with silt loam to sandy loam (moist but not waterlogged)
+
+```{r Seasonality-plot-WA, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+
+# Make sure your date column is parsed
+cantherellus_data <- cantherellus_wa %>%
+  mutate(
+    observed_on = as.Date(observed_on),
+    month_num = month(observed_on),
+    month_label = month(observed_on, label = TRUE, abbr = TRUE)
+  ) %>%
+  filter(!is.na(month_num))
+
+# Aggregate by month
+monthly_counts <- cantherellus_data %>%
+  group_by(month_num, month_label) %>%
+  summarize(observations = n(), .groups = "drop")
+
+# Make sure months are in calendar order
+monthly_counts <- monthly_counts %>%
+  arrange(month_num)
+
+#make proportional
+monthly_counts <- monthly_counts %>%
+  mutate(freq = observations / sum(observations))
+
+# Plot
+ggplot(monthly_counts, aes(x = month_num, y = freq)) +
+  geom_area(fill = "orange2", alpha = 0.5) +
+  geom_line(color = "orange4", size = 1.2) +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(
+    title = expression("Seasonal Pattern of " * italic("Cantherellus formosus") * " (Relative Frequency)"),
+    x = "Month",
+    y = "Proportion of Observations"
+  ) +
+  theme_classic()
+```
+
+------------------------------------------------------------------------
+
+## 5. Ecology & Role
+
+- **Ecological Function:** (saprotroph, mycorrhizal, parasite, etc.)\
+  Ectomychorrhizal fungal relationships with conifers
+- **Substrate / Decomposition Role:**\
+  Volcanic, sedimentary, metamorphic, or sand dune soils; enhancing the tree roots ability to absorb water and nutrients from the soil
+- **Interactions:** (plants, animals, other fungi, pathogens)\
+  most commonly habitats with conifers
+- **Environmental Sensitivity / Indicators:** Douglas-fir, Sitka spruce, western hemlock, well draining substrates
+
+------------------------------------------------------------------------
+
+## 6. Conservation, Abundance & Threats
+
+- **Abundance / Rarity in WA:** As one of the most widely collected mushrooms in the PNW, *C. formosus* is quite abundant. \
+- **Conservation Status (state, federal, red list):** Globally recognized as a species of least concern on the IUCN Red List.\
+- **Threats / Pressures:** There are no major threats to *C. formosus* however, Chanterelle are ectomycorrhizal fungi and therefore rely on their symbiotic partners. Because of this, clearcutting could cause the decline of Chanterelle populations in the future. \
+- **Management or Monitoring Notes:** While many worry that over harvesting the fruiting bodies of *C. formosus* may cause population decline, research indicates that harvesting does not reduce future yields or species richness. Because chanterelles do not to fruit for the first 10 to 20 years of stand growth, timber stands with shorter rotations are less suitable for long term *C. formosus* growth and thus, longer rotations would better support chanterelle populations.
+
+------------------------------------------------------------------------
+
+## 7. Use / Ethnobiology / Toxicology
+
+- **Edibility / Toxicity:** C. formosus is a prized edible muchroom known for its fruity, apricot smell and nutty taste with peppery overtones.\
+- **Traditional / Cultural Uses:** C. formusus rose in popularity after European immigrants recognized its similarity to C. cibarius\
+- **Medicinal / Bioactive Compounds:** Chanterelles are known to be abundant in Carotenoids, antioxidants that help maintain eye health and reduce inflammation. They also contain an abundance of vitamin D which can help combat vitamin D defficieny during the winter.\
+- **Cautions / Warnings:** C. formosus is completely edible but collecting in polluted areas may cause heavy metal accumulation that is toxic to humans. Non-edible species may have similar appearances such as those in the genus Omphalotus.
+
+------------------------------------------------------------------------
+
+## 8. References / Further Reading
+
+- Key Literature Sources:\
+  [Corner, E. J. H.](https://en.wikipedia.org/wiki/E._J._H._Corner) (1966). A Monograph of Cantharelloid Fungi. London, United Kingdom: Oxford University Press.
+
+- Kranabetter, J. M., Williams, H., & Morin, J. (2009). Ecological descriptions of Pacific golden chanterelle (Cantharellus formosus) habitat and estimates of its extent in Haida Gwaii. Journal of Ecosystems and Management.
+
+- Pilz, D., Norvell, L., Danell, E., & Molina, R. (2003). Ecology and management of commercially harvested chanterelle mushrooms. Gen. Tech. Rep. PNW-GTR-576. Portland, OR: US Department of Agriculture, Forest Service, Pacific Northwest Research Station. 83 p, 576.
+
+- Field Guides / Online Resources:\
+  Pacific golden chanterelle (cantharellus formosus). (2021). iNaturalist. Accessed 19 October 2026. <https://www.inaturalist.org/taxa/120443-Cantharellus-formosus>
+
+- Herbarium / Specimen Records (if applicable):
+
+  Giblin, D.E. & B.S. Legler (eds.). 2003+. Cantharellus formosus. In: WTU Image Collection Web Site: Vascular Plants, MacroFungi, & Lichenized Fungi of Washington State. University of Washington Herbarium. Accessed 19 Oct 2026. <https://burkeherbarium.org/imagecollection/taxon.php?Taxon=Cantharellus%20formosus> 
+
+------------------------------------------------------------------------
+
+## 9. Images / Illustrations
+
+- **Fruiting Body Photos:**
+
+  ![](/Users/koriger/Desktop/cantherellus formosus/fruiting_body.jpg)
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  </p>
+
+  Description: The underside of a Pacific Golden Chanterelle, featuring the false gills; photo credit: Sam Allon
+
+  ![](/Users/koriger/Desktop/cantherellus formosus/gills.png)
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  </p>
+
+  Description: A fruiting Pacific Golden Chanterelle, showcasing the unique funnel shape that can occur in the cap; photo credit: Shane Johnson
+
+- **Habitat Photo:**
+
+  ![](/Users/koriger/Desktop/cantherellus formosus/habitat.jpg)
+
+  <p style="font-size:0.8em; text-align:center;">
+
+  </p>
+
+  Description: Mature coast Douglas-fir, Vancouver Island, British Columbia, CA; Photo credit: Milli Vedder
+
+------------------------------------------------------------------------
+
+## 10. Other Notes & Observations
+
+- Designated Oregon’s state mushroom
+- Likely several undescribed look alike species (all edible and harmless)
+
+------------------------------------------------------------------------
